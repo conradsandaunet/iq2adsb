@@ -5,8 +5,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
-#define DEMO_MSG_BYTES        14U
-#define DEMO_PREAMBLE_SAMPLES 16U
+#define DEMOD_MSG_BYTES        14U
+#define DEMOD_PREAMBLE_SAMPLES 16U
 #define DEMOD_MSG_SAMPLES     224U
 #define DEMOD_FRAME_SAMPLES   240U
 #define DEMOD_CHUNK_SAMPLES   262144U
@@ -19,3 +19,16 @@ typedef struct {
 
 typedef void (*demod_cb_t)(const uint8_t msg[DEMOD_MSG_BYTES], void *ctx);
 
+/* Builds the magnitude lookup table. Call once at starup */
+void demod_init(void);
+
+/* Converts n interleaved uint8 I/Q pairs (2n bytes) to magnitudes */
+void demod_magnitude(const uint8_t *iq, uint16_t *mag, size_t n);
+
+/* Scans n magnitude samples for DF17 messages */
+size_t demod_scan(const uint16_t *mag, size_t n, demod_cb_t cb, void *ctx, demod_stats_t *st);
+
+/* Reads a whole 2 Msps uint8 I/Q stream in chunks. Return 0 on success */
+int demod_run(FILE *f, demod_cb_t cb, void *ctx, demod_stats_t *st);
+
+#endif /* DEMOD_H */
