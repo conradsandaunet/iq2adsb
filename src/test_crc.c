@@ -1,0 +1,11 @@
+#include <stdio.h>
+#include <stdint.h>
+#include "crc.h"
+
+int main(void) {
+	const uint8_t msg[14] = {0x8D,0x48,0x40,0xD6,0x20,0x2C,0xC3,0x71,0xC3,0x2C,0xE0,0x57,0x60,0x98};
+	
+	uint32_t r = crc24(msg, 14);
+	printf("CRC test = 0x%06X (%s)\n", r, r == 0 ? "OK" : "FEIL");
+	return r == 0 ? 0 : 1;
+}
