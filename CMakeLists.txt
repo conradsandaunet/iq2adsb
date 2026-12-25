@@ -1,13 +1,19 @@
 cmake_minimum_required(VERSION 3.16)
-project(adsb-sdr)
+project(iq2adsb C)
 set(CMAKE_C_STANDARD 11)
 add_compile_options(-Wall -Wextra -Wconversion -Wshadow -fsanitize=address,undefined)
 add_link_options(-fsanitize=address,undefined)
 
-add_library(adsb-sdr src/crc.c)
-target_include_directories(adsb-sdr PUBLIC src)
+add_library(adsb src/crc.c src/modes.c src/demod.c)
+target_include_directories(adsb PUBLIC src)
+target_link_libraries(adsb PUBLIC m)
+
+add_executable(iq2adsb src/main.c)
+target_link_libraries(iq2adsb adsb)
 
 enable_testing()
-add_executable(test_crc tests/test_crc.c)sss
-target_link_libraries(test_crc adsb-sdr)
-add_test(NAME crc COMMAND test_crc)
+foreach(t test_crc test_modes test_demod)
+    add_executable(${t} tests/${t}.c)
+    target_link_libraries(${t} adsb)
+    add_test(NAME ${t} COMMAND ${t})
+endforeach()
