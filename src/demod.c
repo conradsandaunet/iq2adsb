@@ -23,7 +23,7 @@ void demod_init(void) {
 
 void demod_magnitude(const uint8_t *iq, uint16_t *mag, size_t n) {
     for(size_t k = 0U; k < n; k++) {
-        mag[k] = g_lut[(unsigned)iq[2U * k] << 8 | iq[(2U * k) + 1U]];
+        mag[k] = g_lut[((unsigned)iq[2U * k] << 8) | iq[(2U * k) + 1U]];
     }
 }
 
@@ -53,7 +53,7 @@ static void extract_bits(const uint16_t *m, uint8_t msg[DEMOD_MSG_BYTES]) {
         uint16_t a = m[DEMOD_PREAMBLE_SAMPLES + (2U * bit)];
         uint16_t b = m[DEMOD_PREAMBLE_SAMPLES + (2U * bit) + 1U];
         if(a > b) {
-            msg[bit / 8U] |= (uint8_t)(0x8U >> (bit % 8U));
+            msg[bit / 8U] |= (uint8_t)(0x80U >> (bit % 8U));
         }
     }
 }
@@ -83,7 +83,7 @@ size_t demod_scan(const uint16_t *mag, size_t n, demod_cb_t cb, void *ctx, demod
     return i;
 }
 
-static uint8_t g_raw[DEMOD_CHUNK_SAMPLES + 2U];
+static uint8_t g_raw[DEMOD_CHUNK_SAMPLES * 2U];
 static uint16_t g_mag[DEMOD_CHUNK_SAMPLES + DEMOD_FRAME_SAMPLES];
 
 int demod_run(FILE *f, demod_cb_t cb, void *ctx, demod_stats_t *st)

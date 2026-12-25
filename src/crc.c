@@ -6,7 +6,7 @@ uint32_t crc24(const uint8_t *msg, size_t len) {
 	uint32_t crc = 0U;
 	
 	if (msg == NULL) {
-		return 0xFFFFFFFUL;
+		return 0xFFFFFFFFUL;
 	}
 	
 	for (size_t i = 0U; i < len; i++) {
