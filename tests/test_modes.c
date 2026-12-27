@@ -53,10 +53,26 @@ static int check_velocity(void) {
     return 0;
 }
 
+static int check_position(void) {
+    /* even/odd pair, global CPR result is 52.2572 N, 3.9194 E */
+    const uint8_t even[14] = {0x8D,0x40,0x62,0x1D,0x58,0xC3,0x82,0xD6,0x90,0xC8,0xAC,0x28,0x63,0xA7};
+    const uint8_t odd[14]  = {0x8D,0x40,0x62,0x1D,0x58,0xC3,0x86,0x43,0x5C,0xC4,0x12,0x69,0x2A,0xD6};
+    double lat = 0.0, lon = 0.0;
+    if (!modes_position_local(even, 52.0, 4.0, &lat, &lon)) return 1;
+    if (lat < 52.25 || lat > 52.265 || lon < 3.91 || lon > 3.93) return 1;
+    if (!modes_position_local(odd, 52.0, 4.0, &lat, &lon)) return 1;
+    if (lat < 52.25 || lat > 52.275 || lon < 3.90 || lon > 3.94) return 1;
+    /* velocity message has no position */
+    const uint8_t vel[14] = {0x8D,0x48,0x50,0x20,0x99,0x44,0x09,0x94,0x08,0x38,0x17,0x5B,0x28,0x4F};
+    if (modes_position_local(vel, 52.0, 4.0, &lat, &lon)) return 1;
+    return 0;
+}
+
 int main(void) {
     if (check_klm())      { puts("klm FEIL");      return 1; }
     if (check_altitude()) { puts("altitude FEIL"); return 1; }
     if (check_velocity()) { puts("velocity FEIL"); return 1; }
+    if (check_position()) { puts("position FEIL"); return 1; }
     puts("modes OK");
     return 0;
 }
