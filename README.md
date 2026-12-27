@@ -4,7 +4,7 @@ An ADS-B receiver written from scratch in C. It takes raw radio samples from a
 cheap RTL-SDR dongle, finds and decodes the 1090 MHz messages that aircraft
 broadcast, and shows the traffic on a live map.
 
-![Live map with 11 aircraft around Oslo Airport Gardermoen](docs/map.webp)
+![Live map around Oslo Airport Gardermoen, with model, registration and airline for the selected aircraft](docs/map.webp)
 
 *Live reception around Oslo Airport Gardermoen, with a small dipole antenna
 indoors on a window.*
