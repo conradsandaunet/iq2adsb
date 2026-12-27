@@ -27,4 +27,6 @@ bool modes_altitude(const uint8_t msg[MODES_LONG_BYTES], int32_t *alt_ft);
 
 bool modes_velocity(const uint8_t msg[MODES_LONG_BYTES], double *speed_kt, double *track_deg, int32_t *vrate_fpm, bool *vrate_ok);
 
+bool modes_position_local(const uint8_t msg[MODES_LONG_BYTES], double ref_lat, double ref_lon, double *lat, double *lon);
+
 #endif /* MODES_H */

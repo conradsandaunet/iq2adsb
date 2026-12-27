@@ -111,6 +111,62 @@ bool modes_velocity(const uint8_t *msg, double *speed_kt, double *track_deg, int
     return true;
 }
 
+/* Number of longitude zones at a given latitude (NZ = 15). */
+static int cpr_nl(double lat)
+{
+    const double pi = 3.14159265358979323846;
+    double a = fabs(lat);
+    if (a >= 87.0) {
+        return (a > 87.0) ? 1 : 2;
+    }
+    if (a < 1e-9) {
+        return 59;
+    }
+    double t = 1.0 - ((1.0 - cos(pi / 30.0)) / (cos(pi * a / 180.0) * cos(pi * a / 180.0)));
+    return (int)floor((2.0 * pi) / acos(t));
+}
+
+static double cpr_mod(double x, double y)
+{
+    double r = fmod(x, y);
+    return (r < 0.0) ? (r + y) : r;
+}
+
+bool modes_position_local(const uint8_t msg[MODES_LONG_BYTES],
+                          double ref_lat, double ref_lon,
+                          double *lat, double *lon)
+{
+    if (msg == NULL || lat == NULL || lon == NULL) {
+        return false;
+    }
+    uint8_t tc = (uint8_t)(msg[4] >> 3);
+    if (tc < 9U || tc > 18U) {
+        return false;
+    }
+
+    int odd = (msg[6] >> 2) & 0x01;                       /* F flag */
+    double lat_cpr = (double)(((uint32_t)(msg[6] & 0x03U) << 15) |
+                              ((uint32_t)msg[7] << 7) | (uint32_t)(msg[8] >> 1)) / 131072.0;
+    double lon_cpr = (double)(((uint32_t)(msg[8] & 0x01U) << 16) |
+                              ((uint32_t)msg[9] << 8) | (uint32_t)msg[10]) / 131072.0;
+
+    double dlat = 360.0 / ((odd != 0) ? 59.0 : 60.0);
+    double j = floor(ref_lat / dlat) + floor(0.5 + (cpr_mod(ref_lat, dlat) / dlat) - lat_cpr);
+    double rlat = dlat * (j + lat_cpr);
+
+    int ni = cpr_nl(rlat) - odd;
+    if (ni < 1) {
+        ni = 1;
+    }
+    double dlon = 360.0 / (double)ni;
+    double m = floor(ref_lon / dlon) + floor(0.5 + (cpr_mod(ref_lon, dlon) / dlon) - lon_cpr);
+    double rlon = dlon * (m + lon_cpr);
+
+    *lat = rlat;
+    *lon = rlon;
+    return true;
+}
+
 
 
 
