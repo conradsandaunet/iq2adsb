@@ -1,4 +1,0 @@
-test_crc 4 0.0851138
-test_modes 4 0.0515578
-test_demod 2 0.0988045
----

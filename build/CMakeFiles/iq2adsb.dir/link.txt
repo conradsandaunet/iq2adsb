@@ -1,1 +1,0 @@
-/usr/bin/cc  -arch arm64 -Wl,-search_paths_first -Wl,-headerpad_max_install_names -fsanitize=address,undefined CMakeFiles/iq2adsb.dir/src/main.c.o -o iq2adsb  libadsb.a -lm
