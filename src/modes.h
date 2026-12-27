@@ -25,4 +25,6 @@ void modes_callsign(const uint8_t msg[MODES_LONG_BYTES], char out[9]);
  * altitude is unavailable (field = 0) or uses the Gillham code (Q = 0). */
 bool modes_altitude(const uint8_t msg[MODES_LONG_BYTES], int32_t *alt_ft);
 
+bool modes_velocity(const uint8_t msg[MODES_LONG_BYTES], double *speed_kt, double *track_deg, int32_t *vrate_fpm, bool *vrate_ok);
+
 #endif /* MODES_H */

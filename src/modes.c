@@ -1,3 +1,6 @@
+#include <math.h>
+#include <stdint.h>
+
 #include "modes.h"
 #include "crc.h"
 
@@ -61,3 +64,53 @@ bool modes_altitude(const uint8_t msg[MODES_LONG_BYTES], int32_t *alt_ft)
     *alt_ft = ((int32_t)n * 25) - 1000;
     return true;
 }
+
+bool modes_velocity(const uint8_t *msg, double *speed_kt, double *track_deg, int32_t *vrate_fpm, bool *vrate_ok) {
+    if(msg == NULL || speed_kt == NULL || track_deg == NULL ||
+        vrate_fpm == NULL || vrate_ok == NULL) {
+        return false;
+    }
+    if ((msg[4] >> 3) != 19U) {
+        return false;
+    }
+
+    uint8_t subtype = (uint8_t)(msg[4] & 0x07U);
+    if(subtype != 1U && subtype != 2U) {
+        return false;
+    }
+
+    bool     west  = ((msg[5] >> 2) & 0x01U) != 0U;
+    uint32_t ew    = ((uint32_t)(msg[5] & 0x03U) << 8) | msg[6];
+    bool     south = ((msg[7] >> 7) & 0x01U) != 0U;
+    uint32_t ns    = ((uint32_t)(msg[7] & 0x7FU) << 3) | (uint32_t)(msg[8] >> 5);
+    if(ew == 0U || ns == 0U) {
+        return false;                /* Velocity not avaible */
+    }
+
+    double scale = (subtype == 2U) ? 4.0 : 1.0;  /* supersonic: 4 kt steps */
+    double v_ew = (double)(ew - 1U) * scale;
+    double v_ns = (double)(ns - 1U) * scale;
+    if (west) { v_ew = -v_ew; }
+    if (south) { v_ns = -v_ns; }
+
+    *speed_kt = sqrt((v_ew * v_ew) + (v_ns * v_ns));
+    double trk = atan2(v_ew, v_ns) * (180.0 / 3.14159265358979323846);
+    if(trk < 0.0) { trk += 360.0; }
+    *track_deg = trk;
+
+    uint32_t vr = ((uint32_t)(msg[8] & 0x07U) << 6) | (uint32_t)(msg[9] >> 2);
+    if (vr == 0U) {
+        *vrate_ok = false;
+        *vrate_fpm = 0;
+    } else {
+        bool down = ((msg[8] >> 3) & 0x01U) != 0U;
+        int32_t rate = ((int32_t)vr - 1) * 64;
+        *vrate_fpm = down ? -rate : rate;
+        *vrate_ok = true;
+    }
+    return true;
+}
+
+
+
+

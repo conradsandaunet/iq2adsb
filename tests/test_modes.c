@@ -37,9 +37,26 @@ static int check_altitude(void) {
     return 0;
 }
 
+static int check_velocity(void) {
+    /* TC 19 subtype 1: 159 kt, track 182.88 deg, -832 ft/min */
+    const uint8_t msg[14] = {0x8D,0x48,0x50,0x20,0x99,0x44,0x09,0x94,0x08,0x38,0x17,0x5B,0x28,0x4F};
+    double spd = 0.0, trk = 0.0;
+    int32_t vr = 0;
+    bool vr_ok = false;
+    if (!modes_velocity(msg, &spd, &trk, &vr, &vr_ok)) return 1;
+    if (spd < 158.9 || spd > 159.4) return 1;
+    if (trk < 182.7 || trk > 183.0) return 1;
+    if (!vr_ok || vr != -832) return 1;
+    /* a position message is not a velocity message */
+    const uint8_t alt_msg[14] = {0x8D,0x40,0x62,0x1D,0x58,0xC3,0x82,0xD6,0x90,0xC8,0xAC,0x28,0x63,0xA7};
+    if (modes_velocity(alt_msg, &spd, &trk, &vr, &vr_ok)) return 1;
+    return 0;
+}
+
 int main(void) {
     if (check_klm())      { puts("klm FEIL");      return 1; }
     if (check_altitude()) { puts("altitude FEIL"); return 1; }
+    if (check_velocity()) { puts("velocity FEIL"); return 1; }
     puts("modes OK");
     return 0;
 }
