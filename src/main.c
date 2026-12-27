@@ -153,7 +153,7 @@ static void print_table(const aircraft_table_t *t)
 
 int main(int argc, char **argv)
 {
-    demod_stats_t st = {0U, 0U, 0U};
+    demod_stats_t st = {0U, 0U, 0U, 0U};
 
     bool raw = false;
     bool realtime = false;
@@ -218,7 +218,7 @@ int main(int argc, char **argv)
     if (!raw) {
         print_table(&g_table);
     }
-    (void)fprintf(stderr, "samples=%" PRIu64 " preambles=%" PRIu64 " crc_ok=%" PRIu64 " aircraft=%zu\n",
-                  st.samples, st.preambles, st.crc_ok, aircraft_count(&g_table));
+    (void)fprintf(stderr, "samples=%" PRIu64 " preambles=%" PRIu64 " crc_ok=%" PRIu64 " fixed=%" PRIu64 " aircraft=%zu\n",
+                  st.samples, st.preambles, st.crc_ok, st.fixed, aircraft_count(&g_table));
     return rc;
 }
