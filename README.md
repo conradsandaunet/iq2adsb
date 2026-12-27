@@ -11,7 +11,7 @@ indoors on a window.*
 
 The demodulator, error correction, message decoding and position calculation
 are all implemented in this repository, using only the standard C library and
-POSIX clocks. The project was built with AI assistance (Claude).
+POSIX clocks.
 
 ## How it works
 
