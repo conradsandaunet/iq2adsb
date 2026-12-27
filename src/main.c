@@ -1,7 +1,10 @@
+#define _POSIX_C_SOURCE 200809L    /* nanosleep, clock_gettime */
+
 #include <inttypes.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "aircraft.h"
 #include "demod.h"
@@ -20,6 +23,8 @@ typedef struct {
     const char *json_path;  /* NULL = no JSON output */
     double next_json;       /* time of the next JSON write */
     bool json_failed;
+    bool realtime;          /* play the capture back at normal speed */
+    double wall_start;      /* wall clock at capture time 0 */
 } app_t;
 
 static aircraft_table_t g_table;
@@ -40,19 +45,51 @@ static void save_json(app_t *app, double now)
     }
 }
 
+static double wall_now(void)
+{
+    struct timespec ts = {0};
+    (void)clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + ((double)ts.tv_nsec / 1e9);
+}
+
+/* With --realtime: sleeps until the wall clock has reached capture time t. */
+static void wait_until(const app_t *app, double t)
+{
+    if (!app->realtime) {
+        return;
+    }
+    double left = (app->wall_start + t) - wall_now();
+    if (left > 0.0) {
+        struct timespec ts;
+        ts.tv_sec = (time_t)left;
+        ts.tv_nsec = (long)((left - (double)ts.tv_sec) * 1e9);
+        (void)nanosleep(&ts, NULL);
+    }
+}
+
+/* Moves the capture clock forward to `now`. Expires old aircraft and writes
+ * the JSON file once per second on the way, also when no messages arrive. */
+static void advance_to(app_t *app, double now)
+{
+    while (app->next_json <= now) {
+        wait_until(app, app->next_json);
+        (void)aircraft_expire(app->table, app->next_json, AIRCRAFT_TIMEOUT_S);
+        save_json(app, app->next_json);
+        app->next_json += JSON_INTERVAL_S;
+    }
+    wait_until(app, now);
+}
+
 static void on_msg(const uint8_t msg[DEMOD_MSG_BYTES], void *ctx)
 {
     app_t *app = (app_t *)ctx;
     /* time of this message = samples read so far (chunk resolution) */
     double now = (double)app->st->samples / SAMPLE_RATE_HZ;
+
+    advance_to(app, now);
     (void)aircraft_update(app->table, msg, now);
     if (app->raw) {
         print_hex(msg);
-    }
-    if (now >= app->next_json) {
-        (void)aircraft_expire(app->table, now, AIRCRAFT_TIMEOUT_S);
-        save_json(app, now);
-        app->next_json = now + JSON_INTERVAL_S;
     }
 }
 
@@ -79,6 +116,7 @@ int main(int argc, char **argv)
     demod_stats_t st = {0U, 0U, 0U};
 
     bool raw = false;
+    bool realtime = false;
     const char *json_path = NULL;
     const char *path = NULL;
     bool usage = false;
@@ -86,6 +124,8 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--raw") == 0) {
             raw = true;
+        } else if (strcmp(argv[i], "--realtime") == 0) {
+            realtime = true;
         } else if (strcmp(argv[i], "--json") == 0 && (i + 1) < argc) {
             i++;
             json_path = argv[i];
@@ -96,7 +136,7 @@ int main(int argc, char **argv)
         }
     }
     if (usage || path == NULL) {
-        (void)fprintf(stderr, "usage: %s [--raw] [--json FILE] capture.bin\n", argv[0]);
+        (void)fprintf(stderr, "usage: %s [--raw] [--realtime] [--json FILE] capture.bin\n", argv[0]);
         return 2;
     }
 
@@ -109,7 +149,8 @@ int main(int argc, char **argv)
     aircraft_table_init(&g_table, REF_LAT, REF_LON);
     app_t app = {
         .table = &g_table, .st = &st, .raw = raw,
-        .json_path = json_path, .next_json = 0.0, .json_failed = false
+        .json_path = json_path, .next_json = 0.0, .json_failed = false,
+        .realtime = realtime, .wall_start = wall_now()
     };
 
     demod_init();
@@ -117,6 +158,7 @@ int main(int argc, char **argv)
     (void)fclose(f);
 
     double end = (double)st.samples / SAMPLE_RATE_HZ;
+    advance_to(&app, end);
     (void)aircraft_expire(&g_table, end, AIRCRAFT_TIMEOUT_S);
     save_json(&app, end);
     if (app.json_failed) {

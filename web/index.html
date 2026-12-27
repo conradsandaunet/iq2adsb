@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>iq2adsb</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside>
+    <header>
+      <h1>iq2adsb</h1>
+      <p id="status" role="status">Kobler til …</p>
+    </header>
+    <div class="list">
+      <table>
+        <thead>
+          <tr><th>Fly</th><th>Høyde<br>ft</th><th>Fart<br>kt</th><th>Kurs<br>°</th><th>Sett<br>s</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="empty" hidden>Ingen fly akkurat nå.</p>
+    </div>
+  </aside>
+  <main id="map" aria-label="Kart over fly"></main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>
