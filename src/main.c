@@ -5,15 +5,21 @@
 
 #include "aircraft.h"
 #include "demod.h"
+#include "json.h"
 
 #define SAMPLE_RATE_HZ 2000000.0
 #define REF_LAT 59.91   /* receiver position (Oslo) */
 #define REF_LON 10.75
+#define JSON_INTERVAL_S 1.0
+#define AIRCRAFT_TIMEOUT_S 60.0
 
 typedef struct {
     aircraft_table_t *table;
     const demod_stats_t *st;
     bool raw;               /* print *hex; lines instead of the table */
+    const char *json_path;  /* NULL = no JSON output */
+    double next_json;       /* time of the next JSON write */
+    bool json_failed;
 } app_t;
 
 static aircraft_table_t g_table;
@@ -27,6 +33,13 @@ static void print_hex(const uint8_t msg[DEMOD_MSG_BYTES])
     (void)puts(";");
 }
 
+static void save_json(app_t *app, double now)
+{
+    if (app->json_path != NULL && !json_save(app->json_path, app->table, now)) {
+        app->json_failed = true;
+    }
+}
+
 static void on_msg(const uint8_t msg[DEMOD_MSG_BYTES], void *ctx)
 {
     app_t *app = (app_t *)ctx;
@@ -35,6 +48,11 @@ static void on_msg(const uint8_t msg[DEMOD_MSG_BYTES], void *ctx)
     (void)aircraft_update(app->table, msg, now);
     if (app->raw) {
         print_hex(msg);
+    }
+    if (now >= app->next_json) {
+        (void)aircraft_expire(app->table, now, AIRCRAFT_TIMEOUT_S);
+        save_json(app, now);
+        app->next_json = now + JSON_INTERVAL_S;
     }
 }
 
@@ -60,12 +78,27 @@ int main(int argc, char **argv)
 {
     demod_stats_t st = {0U, 0U, 0U};
 
-    bool raw = (argc == 3) && (strcmp(argv[1], "--raw") == 0);
-    if (argc != 2 && !raw) {
-        (void)fprintf(stderr, "usage: %s [--raw] capture.bin\n", argv[0]);
+    bool raw = false;
+    const char *json_path = NULL;
+    const char *path = NULL;
+    bool usage = false;
+
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--raw") == 0) {
+            raw = true;
+        } else if (strcmp(argv[i], "--json") == 0 && (i + 1) < argc) {
+            i++;
+            json_path = argv[i];
+        } else if (argv[i][0] != '-' && path == NULL) {
+            path = argv[i];
+        } else {
+            usage = true;
+        }
+    }
+    if (usage || path == NULL) {
+        (void)fprintf(stderr, "usage: %s [--raw] [--json FILE] capture.bin\n", argv[0]);
         return 2;
     }
-    const char *path = argv[argc - 1];
 
     FILE *f = fopen(path, "rb");
     if (f == NULL) {
@@ -74,11 +107,22 @@ int main(int argc, char **argv)
     }
 
     aircraft_table_init(&g_table, REF_LAT, REF_LON);
-    app_t app = { &g_table, &st, raw };
+    app_t app = {
+        .table = &g_table, .st = &st, .raw = raw,
+        .json_path = json_path, .next_json = 0.0, .json_failed = false
+    };
 
     demod_init();
     int rc = demod_run(f, on_msg, &app, &st);
     (void)fclose(f);
+
+    double end = (double)st.samples / SAMPLE_RATE_HZ;
+    (void)aircraft_expire(&g_table, end, AIRCRAFT_TIMEOUT_S);
+    save_json(&app, end);
+    if (app.json_failed) {
+        (void)fprintf(stderr, "cannot write %s\n", json_path);
+        rc = 1;
+    }
 
     if (!raw) {
         print_table(&g_table);
