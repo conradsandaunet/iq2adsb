@@ -14,12 +14,25 @@ static void print_msg(const uint8_t msg[DEMOD_MSG_BYTES], void *ctx)
     (void)puts(";");
 
     modes_msg_t m;
+    if (!modes_parse(msg, &m)) {
+        return;
+    }
+
     int32_t alt;
-    if (modes_parse(msg, &m) && modes_altitude(msg, &alt)) {
-        (void)fprintf(stderr, "ICAO %06" PRIX32 "  TC %u  alt %" PRId32 " ft\n",
-                      m.icao, (unsigned)m.tc, alt);
+    if (modes_altitude(msg, &alt)) {
+        (void)fprintf(stderr, "ICAO %06" PRIX32 "  alt %" PRId32 " ft\n", m.icao, alt);
+    }
+
+    double spd, trk;
+    int32_t vr;
+    bool vr_ok;
+    if (modes_velocity(msg, &spd, &trk, &vr, &vr_ok)) {
+        (void)fprintf(stderr, "ICAO %06" PRIX32 "  %.0f kt  trk %.0f  vr %" PRId32 "\n",
+                      m.icao, spd, trk, vr);
     }
 }
+
+
 int main(int argc, char **argv)
 {
     demod_stats_t st = {0U, 0U, 0U};
