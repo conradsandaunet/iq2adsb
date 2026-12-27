@@ -39,6 +39,22 @@ void modes_callsign(const uint8_t msg[MODES_LONG_BYTES], char out[9])
     out[8] = '\0';
 }
 
+bool modes_category(const uint8_t msg[MODES_LONG_BYTES], char out[3])
+{
+    if (msg == NULL || out == NULL) {
+        return false;
+    }
+    uint8_t tc = (uint8_t)(msg[4] >> 3);
+    uint8_t cat = (uint8_t)(msg[4] & 0x07U);
+    if (tc < 1U || tc > 4U || cat == 0U) {
+        return false;
+    }
+    out[0] = "DCBA"[tc - 1U];               /* TC 4 = A, 3 = B, 2 = C, 1 = D */
+    out[1] = "01234567"[cat];
+    out[2] = '\0';
+    return true;
+}
+
 bool modes_altitude(const uint8_t msg[MODES_LONG_BYTES], int32_t *alt_ft)
 {
     if (msg == NULL || alt_ft == NULL) {

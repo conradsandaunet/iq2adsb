@@ -14,6 +14,7 @@ typedef struct {
     uint32_t icao;
     char     callsign[9];   /* trimmed, NUL terminated */
     bool     has_callsign;
+    char     category[3];   /* emitter category, "" = unknown */
 
     bool     has_alt;
     int32_t  alt_ft;

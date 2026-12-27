@@ -3,3 +3,5 @@ mine.txt
 out.txt
 aircraft.json
 aircraft.json.tmp
+web/db/
+web/db.tmp/

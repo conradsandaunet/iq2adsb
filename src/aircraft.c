@@ -83,6 +83,7 @@ bool aircraft_update(aircraft_table_t *t, const uint8_t msg[MODES_LONG_BYTES], d
         trim_callsign(cs);
         (void)memcpy(a->callsign, cs, sizeof a->callsign);
         a->has_callsign = (cs[0] != '\0');
+        (void)modes_category(msg, a->category);   /* unchanged if not given */
     } else if (m.tc >= 9U && m.tc <= 18U) {
         int32_t alt;
         double lat;

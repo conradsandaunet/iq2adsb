@@ -20,6 +20,11 @@ bool modes_parse(const uint8_t msg[MODES_LONG_BYTES], modes_msg_t *out);
  * `out` must hold 9 bytes (8 chars + NUL). */
 void modes_callsign(const uint8_t msg[MODES_LONG_BYTES], char out[9]);
 
+/* Decodes the emitter category from an identification message (TC 1-4) as
+ * letter and digit, e.g. "A3" = large aircraft, "A7" = helicopter. `out` must
+ * hold 3 bytes. Returns false for other type codes or if it is not given. */
+bool modes_category(const uint8_t msg[MODES_LONG_BYTES], char out[3]);
+
 /* Decodes barometric altitude in feet from an airborne position message
  * (TC 9-18). Returns false if the message has another type code, the
  * altitude is unavailable (field = 0) or uses the Gillham code (Q = 0). */

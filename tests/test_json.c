@@ -39,9 +39,10 @@ static int check_two(void)
     aircraft_table_init(&g_t, 52.0, 4.0);
     (void)aircraft_update(&g_t, KLM, 10.0);
     (void)aircraft_update(&g_t, EVEN, 11.5);
+    (void)strcpy(g_t.ac[0].category, "A3");
     return save_is(12.0, 1800000012.0,
         "{\"now\":1800000012.0,\"aircraft\":[\n"
-        "{\"hex\":\"4840d6\",\"flight\":\"KLM1023\",\"messages\":1,\"seen\":2.0},\n"
+        "{\"hex\":\"4840d6\",\"flight\":\"KLM1023\",\"category\":\"A3\",\"messages\":1,\"seen\":2.0},\n"
         "{\"hex\":\"40621d\",\"alt_baro\":38000,\"lat\":52.257202,\"lon\":3.919373,"
         "\"messages\":1,\"seen\":0.5}\n]}\n");
 }

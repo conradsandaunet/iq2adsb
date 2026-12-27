@@ -68,11 +68,28 @@ static int check_position(void) {
     return 0;
 }
 
+static int check_category(void) {
+    uint8_t msg[14] = {0};
+    char cat[3] = "x";
+    msg[4] = (uint8_t)((4U << 3) | 3U);
+    if (!modes_category(msg, cat) || strcmp(cat, "A3") != 0) return 1;
+    msg[4] = (uint8_t)((3U << 3) | 6U);
+    if (!modes_category(msg, cat) || strcmp(cat, "B6") != 0) return 1;
+    msg[4] = (uint8_t)((1U << 3) | 7U);
+    if (!modes_category(msg, cat) || strcmp(cat, "D7") != 0) return 1;
+    msg[4] = (uint8_t)(4U << 3);                 /* category not given */
+    if (modes_category(msg, cat)) return 1;
+    msg[4] = (uint8_t)((11U << 3) | 3U);         /* not an identification */
+    if (modes_category(msg, cat)) return 1;
+    return strcmp(cat, "D7") != 0;               /* left unchanged on failure */
+}
+
 int main(void) {
     if (check_klm())      { puts("klm FEIL");      return 1; }
     if (check_altitude()) { puts("altitude FEIL"); return 1; }
     if (check_velocity()) { puts("velocity FEIL"); return 1; }
     if (check_position()) { puts("position FEIL"); return 1; }
+    if (check_category()) { puts("category FEIL"); return 1; }
     puts("modes OK");
     return 0;
 }

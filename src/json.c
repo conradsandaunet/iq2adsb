@@ -13,6 +13,9 @@ static void write_aircraft(FILE *f, const aircraft_t *a, double now)
         /* No escaping needed: the callsign charset is A-Z, 0-9, space, '#'. */
         (void)fprintf(f, ",\"flight\":\"%s\"", a->callsign);
     }
+    if (a->category[0] != '\0') {
+        (void)fprintf(f, ",\"category\":\"%s\"", a->category);
+    }
     if (a->has_alt) {
         (void)fprintf(f, ",\"alt_baro\":%" PRId32, a->alt_ft);
     }

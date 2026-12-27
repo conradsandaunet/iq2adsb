@@ -31,10 +31,10 @@ flowchart LR
 |---|---|---|
 | Demodulate | [`demod.c`](src/demod.c) | Turns I/Q into magnitude with a lookup table, finds the 8 µs preamble and reads 112 pulse-position bits. Messages that straddle two blocks are kept. |
 | Check and repair | [`crc.c`](src/crc.c) | Checks the 24-bit CRC. The remainder also reveals which bit is wrong when there is only one error. |
-| Decode | [`modes.c`](src/modes.c) | Callsign, altitude, ground speed, track, vertical rate and CPR position. |
+| Decode | [`modes.c`](src/modes.c) | Callsign, aircraft category, altitude, ground speed, track, vertical rate and CPR position. |
 | Track | [`aircraft.c`](src/aircraft.c) | One entry per aircraft in a fixed-size table, removed after 60 s of silence. |
 | Publish | [`json.c`](src/json.c) | Writes dump1090-style JSON once per second. Uses a temporary file and `rename`, so a reader never sees half a file. |
-| Show | [`web/`](web) | Leaflet map with heading, trail and a flight list. |
+| Show | [`web/`](web) | Leaflet map with heading, trail, a flight list, and details for the selected aircraft. |
 
 The C code never calls `malloc`: all buffers and tables have a fixed size.
 
@@ -104,6 +104,14 @@ Start the map from the same folder in a second terminal, and open
 python3 -m http.server 8000 --directory web
 ```
 
+**Aircraft model and registration** are not part of ADS-B, so the page looks
+them up by ICAO address in a local copy of a public database. Download it once
+(about 9 MB, 25 MB unpacked). The map also works without it.
+
+```bash
+python3 tools/update_db.py
+```
+
 | Option | Meaning |
 |---|---|
 | `-` | Read a live stream from stdin instead of a file |
@@ -120,6 +128,14 @@ python3 -m http.server 8000 --directory web
   Gillham altitude format and airspeed messages are skipped.
 - The share of all transmitted messages that is decoded has not been measured
   yet.
+
+## Data sources
+
+- Aircraft database: [tar1090-db](https://github.com/wiedehopf/tar1090-db),
+  based on the [Mictronics](https://www.mictronics.de/aircraft-database/)
+  database. It is downloaded by the script and not included here.
+- Map: [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
+  shown with [Leaflet](https://leafletjs.com).
 
 ## Next steps
 
