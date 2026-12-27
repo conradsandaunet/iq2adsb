@@ -1,0 +1,2 @@
+/usr/bin/ar qc libadsb.a CMakeFiles/adsb.dir/src/crc.c.o CMakeFiles/adsb.dir/src/modes.c.o CMakeFiles/adsb.dir/src/demod.c.o
+/usr/bin/ranlib libadsb.a

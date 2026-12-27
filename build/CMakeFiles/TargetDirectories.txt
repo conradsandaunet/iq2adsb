@@ -1,0 +1,8 @@
+/Users/conradsandaunet/Documents/CodingProjects/iq2adsb/build/CMakeFiles/adsb.dir
+/Users/conradsandaunet/Documents/CodingProjects/iq2adsb/build/CMakeFiles/iq2adsb.dir
+/Users/conradsandaunet/Documents/CodingProjects/iq2adsb/build/CMakeFiles/test_crc.dir
+/Users/conradsandaunet/Documents/CodingProjects/iq2adsb/build/CMakeFiles/test_modes.dir
+/Users/conradsandaunet/Documents/CodingProjects/iq2adsb/build/CMakeFiles/test_demod.dir
+/Users/conradsandaunet/Documents/CodingProjects/iq2adsb/build/CMakeFiles/test.dir
+/Users/conradsandaunet/Documents/CodingProjects/iq2adsb/build/CMakeFiles/edit_cache.dir
+/Users/conradsandaunet/Documents/CodingProjects/iq2adsb/build/CMakeFiles/rebuild_cache.dir

@@ -5,7 +5,7 @@
 
 #include "demod.h"
 
-#define TOTAL_SAMPLES (DEMOD_CHUNK_SAMPLES + 500U)
+#define TOTAL_SAMPLES (DEMOD_CHUNK_SAMPLES + 5000U)
 
 static uint8_t g_iq[TOTAL_SAMPLES * 2U];
 static uint8_t g_found[8][DEMOD_MSG_BYTES];
@@ -15,17 +15,17 @@ static const uint8_t KLM[DEMOD_MSG_BYTES] = {
     0x8D, 0x48, 0x40, 0xD6, 0x20, 0x2C, 0xC3,
     0x71, 0xC3, 0x2C, 0xE0, 0x57, 0x60, 0x98};
 
-}
-
-static void msg(const uint8_t msg[DEMOD_MSG_BYTES], void *ctx) {
+static void on_msg(const uint8_t msg[DEMOD_MSG_BYTES], void *ctx)
+{
     (void)ctx;
-    if(g_count < 8) {
+    if (g_count < 8) {
         (void)memcpy(g_found[g_count], msg, DEMOD_MSG_BYTES);
     }
     g_count++;
 }
 
-static void set_sample(size_t s, unsigned amp) {
+static void set_sample(size_t s, unsigned amp)
+{
     g_iq[2U * s] = (uint8_t)(127U + amp);
 }
 
@@ -41,7 +41,8 @@ static void put_msg(size_t at, const uint8_t *msg, unsigned amp)
     }
 }
 
-int main(void) {
+int main(void)
+{
     demod_stats_t st = {0U, 0U, 0U};
     uint8_t bad[DEMOD_MSG_BYTES];
 
@@ -75,6 +76,3 @@ int main(void) {
     (void)puts("demod OK");
     return 0;
 }
-
-
-
