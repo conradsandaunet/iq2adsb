@@ -34,7 +34,7 @@ flowchart LR
 | Decode | [`modes.c`](src/modes.c) | Callsign, aircraft category, altitude, ground speed, track, vertical rate and CPR position. |
 | Track | [`aircraft.c`](src/aircraft.c) | One entry per aircraft in a fixed-size table, removed after 60 s of silence. |
 | Publish | [`json.c`](src/json.c) | Writes dump1090-style JSON once per second. Uses a temporary file and `rename`, so a reader never sees half a file. |
-| Show | [`web/`](web) | Leaflet map with heading, trail, a flight list, and details for the selected aircraft. |
+| Show | [`web/`](web) | Dark Leaflet map with altitude colours, trails, smooth motion between position messages, a flight list, and details for the selected aircraft. |
 
 The C code never calls `malloc`: all buffers and tables have a fixed size.
 

@@ -98,6 +98,7 @@ bool aircraft_update(aircraft_table_t *t, const uint8_t msg[MODES_LONG_BYTES], d
             a->lat = lat;
             a->lon = lon;
             a->has_pos = true;
+            a->pos_time = now;
         }
     } else if (m.tc == 19U) {
         double spd;

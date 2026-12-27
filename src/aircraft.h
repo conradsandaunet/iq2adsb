@@ -22,6 +22,7 @@ typedef struct {
     bool     has_pos;
     double   lat;
     double   lon;
+    double   pos_time;      /* when the position was received, seconds */
 
     bool     has_vel;
     double   speed_kt;

@@ -43,7 +43,7 @@ static int check_two(void)
     return save_is(12.0, 1800000012.0,
         "{\"now\":1800000012.0,\"aircraft\":[\n"
         "{\"hex\":\"4840d6\",\"flight\":\"KLM1023\",\"category\":\"A3\",\"messages\":1,\"seen\":2.0},\n"
-        "{\"hex\":\"40621d\",\"alt_baro\":38000,\"lat\":52.257202,\"lon\":3.919373,"
+        "{\"hex\":\"40621d\",\"alt_baro\":38000,\"lat\":52.257202,\"lon\":3.919373,\"seen_pos\":0.5,"
         "\"messages\":1,\"seen\":0.5}\n]}\n");
 }
 

@@ -5,7 +5,11 @@ const POLL_MS = 1000;
 const STALE_MS = 5000;             // no new data for this long = source stopped
 const START_VIEW = [59.91, 10.75]; // Oslo, until the first aircraft shows up
 
-const map = L.map('map').setView(START_VIEW, 9);
+const PREDICT_MAX_S = 10;          // stop gliding when no position arrives for this long
+const SETTLE_MS = 600;             // how fast a wrong prediction is corrected
+const TRAIL_MAX = 600;             // trail pieces kept per aircraft
+
+const map = L.map('map', { preferCanvas: true }).setView(START_VIEW, 9);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 18,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -16,11 +20,14 @@ const rowsEl = document.getElementById('rows');
 const emptyEl = document.getElementById('empty');
 const detailsEl = document.getElementById('details');
 
-const planes = new Map();          // hex -> { marker, trail }
+const planes = new Map();          // hex -> see addPlane()
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let selected = null;
 let lastNow = null;
 let lastChange = Date.now();
 let hasZoomed = false;
+let clockOffset = Infinity;        // browser clock minus receiver clock, ms
+let zooming = false;
 let current = [];
 const database = new Map();         // first 3 hex digits -> rows, null while loading
 
@@ -73,22 +80,165 @@ function vertical(a) {
   return a.baro_rate > 0 ? ' ↑' : ' ↓';
 }
 
-function planeIcon(a) {
-  // The shape points north, so the track can be used directly as rotation.
-  const { shape, size } = iconFor(a);
-  return L.divIcon({
-    className: a.hex === selected ? 'plane selected' : 'plane',
-    iconSize: [size, size],
-    html: `<svg viewBox="0 0 24 24" style="transform:rotate(${Number(a.track) || 0}deg)">
-      <path d="${SHAPES[shape]}"/></svg>`,
-  });
+// Altitude in feet -> [hue, saturation, lightness]. The steps are uneven, since
+// most of the traffic near an airport is below 10 000 ft.
+const ALT_COLORS = [
+  [0, [22, 95, 60]], [5000, [48, 92, 58]], [10000, [135, 60, 55]],
+  [20000, [185, 80, 52]], [40000, [215, 95, 70]],
+];
+
+function altColor(ft) {
+  if (ft === undefined) return 'hsl(0 0% 72%)';
+  const alt = Math.max(0, Math.min(ft, 40000));
+  const i = Math.max(1, ALT_COLORS.findIndex(([top]) => alt <= top));
+  const [a0, c0] = ALT_COLORS[i - 1];
+  const [a1, c1] = ALT_COLORS[i];
+  const [h, sat, light] = c0.map((v, k) => v + ((c1[k] - v) * (alt - a0)) / (a1 - a0));
+  return `hsl(${h.toFixed(0)} ${sat.toFixed(0)}% ${light.toFixed(0)}%)`;
+}
+
+const legend = L.control({ position: 'bottomleft' });
+legend.onAdd = () => {
+  const el = L.DomUtil.create('div', 'legend');
+  const bar = L.DomUtil.create('div', 'bar', el);
+  bar.style.background = `linear-gradient(to right, ${ALT_COLORS.map(([ft]) => altColor(ft)).join(', ')})`;
+  const scale = L.DomUtil.create('div', 'scale', el);
+  for (const [ft] of ALT_COLORS) L.DomUtil.create('span', '', scale).textContent = ft / 1000;
+  L.DomUtil.create('div', '', el).textContent = 'Høyde i 1000 fot';
+  return el;
+};
+legend.addTo(map);
+
+function addPlane(a, pos) {
+  const marker = L.marker(pos, { riseOnHover: true }).on('click', () => select(a.hex)).addTo(map);
+  const p = {
+    marker,
+    icon: '',                      // shape and size now in use
+    trail: L.layerGroup().addTo(map),
+    head: L.polyline([pos, pos], { weight: 2.5, interactive: false }).addTo(map),
+    last: pos,                     // last received position
+    time: 0,                       // browser time of `last`, ms
+    north: 0, east: 0,             // speed in degrees per second
+    offLat: 0, offLon: 0,          // shown minus predicted, fades to 0
+    offTime: 0,
+  };
+  planes.set(a.hex, p);
+  return p;
 }
 
 function removePlane(hex) {
   const p = planes.get(hex);
   p.marker.remove();
   p.trail.remove();
+  p.head.remove();
   planes.delete(hex);
+}
+
+// Where the aircraft should be at time t, from its last position and speed.
+function predict(p, t) {
+  if (reducedMotion.matches) return p.last;
+  const s = Math.max(0, Math.min((t - p.time) / 1000, PREDICT_MAX_S));
+  return L.latLng(p.last.lat + p.north * s, p.last.lng + p.east * s);
+}
+
+// Predicted position plus what is left of the last correction.
+function shownAt(p, t) {
+  const at = predict(p, t);
+  if (reducedMotion.matches) return at;
+  const left = Math.exp(-(t - p.offTime) / SETTLE_MS);
+  return L.latLng(at.lat + p.offLat * left, at.lng + p.offLon * left);
+}
+
+function place(p, t) {
+  const at = shownAt(p, t);
+  p.marker.setLatLng(at);
+  p.head.setLatLngs([p.last, at]);
+}
+
+function updateIcon(p, a) {
+  const { shape, size } = iconFor(a);
+  if (p.icon !== shape + size) {
+    p.icon = shape + size;
+    p.marker.setIcon(L.divIcon({
+      className: 'plane',
+      iconSize: [size, size],
+      html: `<svg viewBox="0 0 24 24"><path d="${SHAPES[shape]}"/></svg><span></span>`,
+    }));
+  }
+  const el = p.marker.getElement();
+  el.classList.toggle('selected', a.hex === selected);
+  el.setAttribute('aria-label', name(a));
+  el.style.color = altColor(a.alt_baro);
+  // The shape points north, so the track can be used directly as rotation.
+  el.firstElementChild.style.transform = `rotate(${Number(a.track) || 0}deg)`;
+  el.lastElementChild.textContent = name(a);
+}
+
+function updatePlane(a) {
+  const t = performance.now();
+  const pos = L.latLng(a.lat, a.lon);
+  const p = planes.get(a.hex) || addPlane(a, pos);
+  const before = shownAt(p, t);
+  const color = altColor(a.alt_baro);
+
+  if (!p.last.equals(pos)) {
+    p.trail.addLayer(L.polyline([p.last, pos], { color, weight: 2.5, interactive: false }));
+    const pieces = p.trail.getLayers();
+    if (pieces.length > TRAIL_MAX) p.trail.removeLayer(pieces[0]);
+  }
+  p.head.setStyle({ color });
+
+  const age = a.seen_pos ?? a.seen;
+  p.last = pos;
+  p.time = (lastNow - age) * 1000 + clockOffset;
+  const known = a.gs !== undefined && a.track !== undefined;
+  const degrees = known ? a.gs / 3600 / 60 : 0;            // 1 NM = 1/60 degree
+  const track = ((a.track || 0) * Math.PI) / 180;
+  p.north = degrees * Math.cos(track);
+  p.east = (degrees * Math.sin(track)) / Math.cos((a.lat * Math.PI) / 180);
+
+  // Keep the aircraft where it was drawn and let the difference fade out.
+  const target = predict(p, t);
+  p.offLat = before.lat - target.lat;
+  p.offLon = before.lng - target.lng;
+  p.offTime = t;
+
+  updateIcon(p, a);
+  if (!zooming) place(p, t);
+}
+
+// Shows each callsign to the right or left of the aircraft, and hides it when
+// neither side is free. The selected aircraft goes first.
+function layoutLabels() {
+  const overlaps = (r, q) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h;
+  const items = [...planes].map(([hex, p]) => {
+    const el = p.marker.getElement();
+    const at = map.latLngToContainerPoint(p.marker.getLatLng());
+    const half = el.offsetWidth / 2;
+    return {
+      hex, at, half, label: el.lastElementChild,
+      box: { x: at.x - half * 0.8, y: at.y - half * 0.8, w: half * 1.6, h: half * 1.6 },
+    };
+  });
+  items.sort((x, y) => (y.hex === selected) - (x.hex === selected) || x.hex.localeCompare(y.hex));
+
+  const taken = [];
+  for (const it of items) {
+    const w = it.label.offsetWidth;
+    const h = it.label.offsetHeight;
+    const y = it.at.y - h / 2;
+    const free = (x) => {
+      const r = { x, y, w, h };
+      return !taken.some((q) => overlaps(r, q))
+        && !items.some((o) => o !== it && overlaps(r, o.box)) && r;
+    };
+    const right = free(it.at.x + it.half);
+    const left = !right && free(it.at.x - it.half - w);
+    const box = right || left;
+    it.label.classList.toggle('left', Boolean(left));
+    it.label.classList.toggle('crowded', !box && it.hex !== selected);
+    if (box) taken.push(box);
+  }
 }
 
 function drawMap() {
@@ -97,31 +247,26 @@ function drawMap() {
   for (const hex of [...planes.keys()]) {
     if (!hexes.has(hex)) removePlane(hex);
   }
-
-  for (const a of visible) {
-    const pos = L.latLng(a.lat, a.lon);
-    let p = planes.get(a.hex);
-    if (!p) {
-      p = {
-        marker: L.marker(pos).on('click', () => select(a.hex)).addTo(map),
-        trail: L.polyline([pos], { color: '#14599c', weight: 2, opacity: 0.7 }).addTo(map),
-      };
-      p.marker.bindTooltip('', { permanent: true, direction: 'right', offset: [16, 0] });
-      planes.set(a.hex, p);
-    }
-    const points = p.trail.getLatLngs();
-    if (!points[points.length - 1].equals(pos)) p.trail.addLatLng(pos);
-    p.marker.setLatLng(pos).setIcon(planeIcon(a));
-    const label = document.createElement('span');
-    label.textContent = name(a);
-    p.marker.setTooltipContent(label);
-  }
+  visible.forEach(updatePlane);
 
   if (!hasZoomed && visible.length > 0) {
     hasZoomed = true;
     map.setView([visible[0].lat, visible[0].lon], 10);
   }
+  if (!zooming) layoutLabels();
 }
+
+// Leaflet animates the markers itself while zooming, so leave them alone then.
+map.on('zoomstart', () => { zooming = true; });
+map.on('zoomend', () => { zooming = false; layoutLabels(); });
+
+function animate(t) {
+  if (!zooming && !reducedMotion.matches) {
+    for (const p of planes.values()) place(p, t);
+  }
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
 
 function drawList() {
   const sorted = [...current].sort((x, y) => x.hex.localeCompare(y.hex));
@@ -143,6 +288,7 @@ function drawList() {
     for (const text of [num(a.alt_baro) + vertical(a), num(a.gs), num(a.track), num(a.seen)]) {
       tr.insertCell().textContent = text;
     }
+    if (a.alt_baro !== undefined) tr.cells[1].style.color = altColor(a.alt_baro);
     return tr;
   });
 
@@ -218,8 +364,11 @@ async function poll() {
     if (data.now !== lastNow) {
       if (lastNow !== null && data.now < lastNow) {
         [...planes.keys()].forEach(removePlane);   // the capture was restarted
+        clockOffset = Infinity;
       }
       lastNow = data.now;
+      // The fastest delivery so far is the best estimate of the clock difference.
+      clockOffset = Math.min(clockOffset, performance.now() - data.now * 1000);
       lastChange = Date.now();
       current = data.aircraft;
       draw();

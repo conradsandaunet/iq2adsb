@@ -7,6 +7,7 @@
 static void write_aircraft(FILE *f, const aircraft_t *a, double now)
 {
     double seen = now - a->last_seen;
+    double seen_pos = now - a->pos_time;
 
     (void)fprintf(f, "{\"hex\":\"%06" PRIx32 "\"", a->icao);
     if (a->has_callsign) {
@@ -26,7 +27,8 @@ static void write_aircraft(FILE *f, const aircraft_t *a, double now)
         (void)fprintf(f, ",\"baro_rate\":%" PRId32, a->vrate_fpm);
     }
     if (a->has_pos) {
-        (void)fprintf(f, ",\"lat\":%.6f,\"lon\":%.6f", a->lat, a->lon);
+        (void)fprintf(f, ",\"lat\":%.6f,\"lon\":%.6f,\"seen_pos\":%.1f",
+                      a->lat, a->lon, (seen_pos > 0.0) ? seen_pos : 0.0);
     }
     (void)fprintf(f, ",\"messages\":%" PRIu32 ",\"seen\":%.1f}",
                   a->msgs, (seen > 0.0) ? seen : 0.0);
