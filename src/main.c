@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "demod.h"
+#include "modes.h"
 
 static void print_msg(const uint8_t msg[DEMOD_MSG_BYTES], void *ctx)
 {
@@ -11,8 +12,14 @@ static void print_msg(const uint8_t msg[DEMOD_MSG_BYTES], void *ctx)
         (void)printf("%02x", msg[i]);
     }
     (void)puts(";");
-}
 
+    modes_msg_t m;
+    int32_t alt;
+    if (modes_parse(msg, &m) && modes_altitude(msg, &alt)) {
+        (void)fprintf(stderr, "ICAO %06" PRIX32 "  TC %u  alt %" PRId32 " ft\n",
+                      m.icao, (unsigned)m.tc, alt);
+    }
+}
 int main(int argc, char **argv)
 {
     demod_stats_t st = {0U, 0U, 0U};
