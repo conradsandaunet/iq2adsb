@@ -1,8 +1,12 @@
 cmake_minimum_required(VERSION 3.16)
 project(iq2adsb C)
 set(CMAKE_C_STANDARD 11)
-add_compile_options(-Wall -Wextra -Wconversion -Wshadow -fsanitize=address,undefined)
-add_link_options(-fsanitize=address,undefined)
+add_compile_options(-Wall -Wextra -Wconversion -Wshadow)
+
+# Sanitizers in every build except -DCMAKE_BUILD_TYPE=Release
+set(sanitize $<$<NOT:$<CONFIG:Release>>:-fsanitize=address,undefined>)
+add_compile_options(${sanitize})
+add_link_options(${sanitize})
 
 add_library(adsb src/crc.c src/modes.c src/demod.c src/aircraft.c src/json.c)
 target_include_directories(adsb PUBLIC src)

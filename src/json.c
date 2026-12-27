@@ -29,7 +29,7 @@ static void write_aircraft(FILE *f, const aircraft_t *a, double now)
                   a->msgs, (seen > 0.0) ? seen : 0.0);
 }
 
-bool json_write(FILE *f, const aircraft_table_t *t, double now)
+bool json_write(FILE *f, const aircraft_table_t *t, double now, double stamp)
 {
     bool first = true;
 
@@ -37,7 +37,7 @@ bool json_write(FILE *f, const aircraft_table_t *t, double now)
         return false;
     }
 
-    (void)fprintf(f, "{\"now\":%.1f,\"aircraft\":[", now);
+    (void)fprintf(f, "{\"now\":%.1f,\"aircraft\":[", stamp);
     for (size_t i = 0U; i < AIRCRAFT_MAX; i++) {
         if (!t->ac[i].used) {
             continue;
@@ -51,7 +51,7 @@ bool json_write(FILE *f, const aircraft_table_t *t, double now)
     return ferror(f) == 0;      /* covers all the writes above */
 }
 
-bool json_save(const char *path, const aircraft_table_t *t, double now)
+bool json_save(const char *path, const aircraft_table_t *t, double now, double stamp)
 {
     char tmp[JSON_PATH_MAX];
 
@@ -67,7 +67,7 @@ bool json_save(const char *path, const aircraft_table_t *t, double now)
     if (f == NULL) {
         return false;
     }
-    bool ok = json_write(f, t, now);
+    bool ok = json_write(f, t, now, stamp);
     if (fclose(f) != 0) {                   /* flush may fail, e.g. disk full */
         ok = false;
     }

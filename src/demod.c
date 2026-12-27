@@ -86,7 +86,7 @@ size_t demod_scan(const uint16_t *mag, size_t n, demod_cb_t cb, void *ctx, demod
 static uint8_t g_raw[DEMOD_CHUNK_SAMPLES * 2U];
 static uint16_t g_mag[DEMOD_CHUNK_SAMPLES + DEMOD_FRAME_SAMPLES];
 
-int demod_run(FILE *f, demod_cb_t cb, void *ctx, demod_stats_t *st)
+int demod_run(FILE *f, demod_cb_t cb, demod_tick_t tick, void *ctx, demod_stats_t *st)
 {
     size_t have = 0U;
 
@@ -101,6 +101,9 @@ int demod_run(FILE *f, demod_cb_t cb, void *ctx, demod_stats_t *st)
         }
         demod_magnitude(g_raw, &g_mag[have], got);
         st->samples += got;
+        if (tick != NULL) {
+            tick(ctx);
+        }
 
         size_t total = have + got;
         size_t used = demod_scan(g_mag, total, cb, ctx, st);

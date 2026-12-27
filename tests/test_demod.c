@@ -1,3 +1,4 @@
+#undef NDEBUG       /* the asserts are the test: keep them in Release */
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -10,6 +11,7 @@
 static uint8_t g_iq[TOTAL_SAMPLES * 2U];
 static uint8_t g_found[8][DEMOD_MSG_BYTES];
 static int g_count;
+static int g_ticks;
 
 static const uint8_t KLM[DEMOD_MSG_BYTES] = {
     0x8D, 0x48, 0x40, 0xD6, 0x20, 0x2C, 0xC3,
@@ -22,6 +24,12 @@ static void on_msg(const uint8_t msg[DEMOD_MSG_BYTES], void *ctx)
         (void)memcpy(g_found[g_count], msg, DEMOD_MSG_BYTES);
     }
     g_count++;
+}
+
+static void on_tick(void *ctx)
+{
+    (void)ctx;
+    g_ticks++;
 }
 
 static void set_sample(size_t s, unsigned amp)
@@ -64,13 +72,14 @@ int main(void)
     rewind(f);
 
     demod_init();
-    assert(demod_run(f, on_msg, NULL, &st) == 0);
+    assert(demod_run(f, on_msg, on_tick, NULL, &st) == 0);
     (void)fclose(f);
 
     (void)printf("preambles=%llu crc_ok=%llu found=%d\n",
                  (unsigned long long)st.preambles,
                  (unsigned long long)st.crc_ok, g_count);
     assert(g_count == 2);
+    assert(g_ticks == 2);                               /* one per block */
     assert(memcmp(g_found[0], KLM, DEMOD_MSG_BYTES) == 0);
     assert(memcmp(g_found[1], KLM, DEMOD_MSG_BYTES) == 0);
     (void)puts("demod OK");

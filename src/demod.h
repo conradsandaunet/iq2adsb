@@ -19,6 +19,9 @@ typedef struct {
 
 typedef void (*demod_cb_t)(const uint8_t msg[DEMOD_MSG_BYTES], void *ctx);
 
+/* Called once per block, after it is read and before it is scanned. */
+typedef void (*demod_tick_t)(void *ctx);
+
 /* Builds the magnitude lookup table. Call once at starup */
 void demod_init(void);
 
@@ -28,7 +31,8 @@ void demod_magnitude(const uint8_t *iq, uint16_t *mag, size_t n);
 /* Scans n magnitude samples for DF17 messages */
 size_t demod_scan(const uint16_t *mag, size_t n, demod_cb_t cb, void *ctx, demod_stats_t *st);
 
-/* Reads a whole 2 Msps uint8 I/Q stream in chunks. Return 0 on success */
-int demod_run(FILE *f, demod_cb_t cb, void *ctx, demod_stats_t *st);
+/* Reads a 2 Msps uint8 I/Q stream (file or pipe) in chunks until it ends.
+ * `tick` may be NULL. Returns 0 on success. */
+int demod_run(FILE *f, demod_cb_t cb, demod_tick_t tick, void *ctx, demod_stats_t *st);
 
 #endif /* DEMOD_H */
