@@ -66,8 +66,8 @@ bool modes_altitude(const uint8_t msg[MODES_LONG_BYTES], int32_t *alt_ft)
 }
 
 bool modes_velocity(const uint8_t *msg, double *speed_kt, double *track_deg, int32_t *vrate_fpm, bool *vrate_ok) {
-    if(msg == NULL || speed_kt == NULL || track_deg == NULL ||
-        vrate_fpm == NULL || vrate_ok == NULL) {
+    if(msg == NULL || speed_kt == NULL || track_deg == NULL ||
+        vrate_fpm == NULL || vrate_ok == NULL) {
         return false;
     }
     if ((msg[4] >> 3) != 19U) {
@@ -80,10 +80,10 @@ bool modes_velocity(const uint8_t *msg, double *speed_kt, double *track_deg, int
     }
 
     bool     west  = ((msg[5] >> 2) & 0x01U) != 0U;
-    uint32_t ew    = ((uint32_t)(msg[5] & 0x03U) << 8) | msg[6];
+    uint32_t ew    = ((uint32_t)(msg[5] & 0x03U) << 8) | msg[6];
     bool     south = ((msg[7] >> 7) & 0x01U) != 0U;
     uint32_t ns    = ((uint32_t)(msg[7] & 0x7FU) << 3) | (uint32_t)(msg[8] >> 5);
-    if(ew == 0U || ns == 0U) {
+    if(ew == 0U || ns == 0U) {
         return false;                /* Velocity not avaible */
     }
 

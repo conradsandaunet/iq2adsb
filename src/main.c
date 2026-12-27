@@ -1,58 +1,89 @@
 #include <inttypes.h>
+#include <stdbool.h>
 #include <stdio.h>
+#include <string.h>
 
+#include "aircraft.h"
 #include "demod.h"
-#include "modes.h"
 
-static void print_msg(const uint8_t msg[DEMOD_MSG_BYTES], void *ctx)
+#define SAMPLE_RATE_HZ 2000000.0
+#define REF_LAT 59.91   /* receiver position (Oslo) */
+#define REF_LON 10.75
+
+typedef struct {
+    aircraft_table_t *table;
+    const demod_stats_t *st;
+    bool raw;               /* print *hex; lines instead of the table */
+} app_t;
+
+static aircraft_table_t g_table;
+
+static void print_hex(const uint8_t msg[DEMOD_MSG_BYTES])
 {
-    (void)ctx;
     (void)putchar('*');
     for (size_t i = 0U; i < DEMOD_MSG_BYTES; i++) {
         (void)printf("%02x", msg[i]);
     }
     (void)puts(";");
+}
 
-    modes_msg_t m;
-    if (!modes_parse(msg, &m)) {
-        return;
-    }
-
-    int32_t alt;
-    if (modes_altitude(msg, &alt)) {
-        (void)fprintf(stderr, "ICAO %06" PRIX32 "  alt %" PRId32 " ft\n", m.icao, alt);
-    }
-
-    double spd, trk;
-    int32_t vr;
-    bool vr_ok;
-    if (modes_velocity(msg, &spd, &trk, &vr, &vr_ok)) {
-        (void)fprintf(stderr, "ICAO %06" PRIX32 "  %.0f kt  trk %.0f  vr %" PRId32 "\n",
-                      m.icao, spd, trk, vr);
+static void on_msg(const uint8_t msg[DEMOD_MSG_BYTES], void *ctx)
+{
+    app_t *app = (app_t *)ctx;
+    /* time of this message = samples read so far (chunk resolution) */
+    double now = (double)app->st->samples / SAMPLE_RATE_HZ;
+    (void)aircraft_update(app->table, msg, now);
+    if (app->raw) {
+        print_hex(msg);
     }
 }
 
+static void print_table(const aircraft_table_t *t)
+{
+    (void)printf("%-6s %-8s %7s %9s %9s %5s %5s %6s %4s\n",
+                 "ICAO", "FLIGHT", "ALT_FT", "LAT", "LON", "KT", "TRK", "VR", "MSG");
+    for (size_t i = 0U; i < AIRCRAFT_MAX; i++) {
+        const aircraft_t *a = &t->ac[i];
+        if (!a->used) {
+            continue;
+        }
+        (void)printf("%06" PRIX32 " %-8s", a->icao, a->has_callsign ? a->callsign : "-");
+        if (a->has_alt) { (void)printf(" %7" PRId32, a->alt_ft); } else { (void)printf(" %7s", "-"); }
+        if (a->has_pos) { (void)printf(" %9.4f %9.4f", a->lat, a->lon); } else { (void)printf(" %9s %9s", "-", "-"); }
+        if (a->has_vel) { (void)printf(" %5.0f %5.0f", a->speed_kt, a->track_deg); } else { (void)printf(" %5s %5s", "-", "-"); }
+        if (a->has_vrate) { (void)printf(" %6" PRId32, a->vrate_fpm); } else { (void)printf(" %6s", "-"); }
+        (void)printf(" %4" PRIu32 "\n", a->msgs);
+    }
+}
 
 int main(int argc, char **argv)
 {
     demod_stats_t st = {0U, 0U, 0U};
 
-    if (argc != 2) {
-        (void)fprintf(stderr, "usage: %s capture.bin\n", argv[0]);
+    bool raw = (argc == 3) && (strcmp(argv[1], "--raw") == 0);
+    if (argc != 2 && !raw) {
+        (void)fprintf(stderr, "usage: %s [--raw] capture.bin\n", argv[0]);
         return 2;
     }
+    const char *path = argv[argc - 1];
 
-    FILE *f = fopen(argv[1], "rb");
+    FILE *f = fopen(path, "rb");
     if (f == NULL) {
-        (void)fprintf(stderr, "cannot open %s\n", argv[1]);
+        (void)fprintf(stderr, "cannot open %s\n", path);
         return 1;
     }
 
+    aircraft_table_init(&g_table, REF_LAT, REF_LON);
+    app_t app = { &g_table, &st, raw };
+
     demod_init();
-    int rc = demod_run(f, print_msg, NULL, &st);
+    int rc = demod_run(f, on_msg, &app, &st);
     (void)fclose(f);
 
-    (void)fprintf(stderr, "samples=%" PRIu64 " preambles=%" PRIu64
-                  " crc_ok=%" PRIu64 "\n", st.samples, st.preambles, st.crc_ok);
+    if (!raw) {
+        print_table(&g_table);
+    }
+    (void)fprintf(stderr, "samples=%" PRIu64 " preambles=%" PRIu64 " crc_ok=%" PRIu64 " aircraft=%zu\n",
+                  st.samples, st.preambles, st.crc_ok, aircraft_count(&g_table));
     return rc;
 }
